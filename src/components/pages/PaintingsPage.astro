@@ -1,0 +1,98 @@
+---
+import MediaCard from '~/components/MediaCard.astro';
+import SectionHeading from '~/components/SectionHeading.astro';
+import { GRID } from '~/config/site';
+import BaseLayout from '~/layouts/BaseLayout.astro';
+import { absoluteUrl, path, type Locale } from '~/i18n/routes';
+import { t } from '~/i18n/ui';
+import { getAlbums, getSite } from '~/lib/content';
+
+/**
+ * Albums catalogue: one square tile per album, caption underneath.
+ * Markup lives here once; `src/pages/**` only supplies the locale.
+ */
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+
+const albums = await getAlbums(locale);
+const site = await getSite();
+const origin = Astro.site ?? new URL(Astro.url.origin);
+
+const title = t(locale, 'paintings.title');
+const indexPath = path('paintings', locale);
+
+const jsonLd: Record<string, unknown>[] = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: title,
+    url: absoluteUrl(indexPath, origin),
+    hasPart: albums.map((album) => ({
+      '@type': 'CollectionPage',
+      name: album.data.title,
+      url: absoluteUrl(path('paintings', locale, album.data.slug), origin),
+      image: absoluteUrl(album.data.cover, origin),
+    })),
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      {
+        '@type': 'ListItem',
+        position: 1,
+        name: t(locale, 'nav.home'),
+        item: absoluteUrl(path('home', locale), origin),
+      },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: title,
+        item: absoluteUrl(indexPath, origin),
+      },
+    ],
+  },
+];
+
+const description = t(locale, 'paintings.description', {
+  artist: site.artistName,
+});
+---
+
+<BaseLayout
+  locale={locale}
+  routeKey="paintings"
+  title={title}
+  description={description}
+  image={albums[0]?.data.cover}
+  jsonLd={jsonLd}
+>
+  <div class="container-content">
+    <SectionHeading text={title} as="h1" />
+
+    {
+      albums.length > 0 ? (
+        <ul class:list={['grid list-none', GRID.columnsClass, GRID.gapClass]}>
+          {albums.map((album, index) => (
+            <li>
+              <MediaCard
+                href={path('paintings', locale, album.data.slug)}
+                image={album.data.cover}
+                alt={album.data.coverAlt}
+                caption={album.data.title}
+                eager={index < 3}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="text-caption font-light text-ink-muted">
+          {t(locale, 'paintings.empty')}
+        </p>
+      )
+    }
+  </div>
+</BaseLayout>

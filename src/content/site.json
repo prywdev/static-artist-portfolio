@@ -1,0 +1,28 @@
+{
+  "artistName": "Ari Valdés",
+  "wordmark": "ARI VALDÉS",
+  "tagline": {
+    "en": "Painting, matter and gesture",
+    "es": "Pintura, materia y gesto"
+  },
+  "copyrightFrom": 1990,
+  "studioCredit": "Design and Mantenice by <strong>TRIBECA WEB STUDIO.</strong>",
+  "defaultOgImage": "/images/og/default.jpg",
+  "social": [
+    {
+      "network": "Instagram",
+      "handle": "@arivaldes.art",
+      "url": "https://www.instagram.com/arivaldes.art/"
+    },
+    {
+      "network": "Vimeo",
+      "handle": "arivaldesart",
+      "url": "https://vimeo.com/arivaldesart"
+    },
+    {
+      "network": "Behance",
+      "handle": "arivaldes",
+      "url": "https://www.behance.net/arivaldes"
+    }
+  ]
+}

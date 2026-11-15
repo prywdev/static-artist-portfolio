@@ -1,0 +1,249 @@
+---
+import type { Locale } from '~/i18n/routes';
+import { IMAGE_WIDTHS } from '~/config/site';
+import { t } from '~/i18n/ui';
+
+/**
+ * One instance per page. It listens for clicks on any
+ * `[data-lightbox][data-lightbox-group="<group>"]` trigger (see ArtworkCard)
+ * and fills itself from that trigger's `data-*` attributes.
+ *
+ * Contract expected on a trigger:
+ *   data-lightbox              (presence)
+ *   data-lightbox-group="…"    must equal this component's `group`
+ *   data-index="0"             order within the group
+ *   data-src="/images/…"       full-size image
+ *   data-title="…"             already localized
+ *   data-meta="120cm x 120cm, Acrylic on canvas"
+ *   data-alt="…"               already localized
+ */
+interface Props {
+  locale: Locale;
+  group: string;
+}
+
+const { locale, group } = Astro.props;
+
+const iconClass = 'h-6 w-6';
+const arrowClass =
+  'absolute top-1/2 z-10 inline-flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-pill text-on-dark transition-opacity hover:opacity-70 focus-visible:outline-on-dark';
+---
+
+<dialog
+  class="animate-dialog animate-dialog-duration-300 m-auto max-h-full w-full max-w-5xl items-center justify-center overflow-visible bg-transparent p-gutter text-on-dark"
+  aria-label={t(locale, 'lightbox.label')}
+  data-lightbox-dialog
+  data-lightbox-group={group}
+>
+  <div class="relative w-full" data-lightbox-panel>
+    <button
+      type="button"
+      class="absolute -top-2 right-0 z-10 inline-flex h-11 w-11 -translate-y-full items-center justify-center text-on-dark transition-opacity hover:opacity-70 focus-visible:outline-on-dark"
+      data-lightbox-close
+    >
+      <span class="sr-only">{t(locale, 'lightbox.close')}</span>
+      <svg
+        class={iconClass}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.25"
+        aria-hidden="true"
+      >
+        <path d="M5 5l14 14M19 5L5 19"></path>
+      </svg>
+    </button>
+
+    <button
+      type="button"
+      class:list={[arrowClass, 'left-0 -translate-x-full max-sm:-translate-x-2']}
+      data-lightbox-prev
+    >
+      <span class="sr-only">{t(locale, 'lightbox.prev')}</span>
+      <svg
+        class={iconClass}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.25"
+        aria-hidden="true"
+      >
+        <path d="M15 4L7 12l8 8"></path>
+      </svg>
+    </button>
+
+    <button
+      type="button"
+      class:list={[arrowClass, 'right-0 translate-x-full max-sm:translate-x-2']}
+      data-lightbox-next
+    >
+      <span class="sr-only">{t(locale, 'lightbox.next')}</span>
+      <svg
+        class={iconClass}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.25"
+        aria-hidden="true"
+      >
+        <path d="M9 4l8 8-8 8"></path>
+      </svg>
+    </button>
+
+    <figure class="flex flex-col items-center gap-4">
+      <img
+        alt=""
+        width={IMAGE_WIDTHS.lightbox.at(-1)}
+        height={IMAGE_WIDTHS.lightbox.at(-1)}
+        class="max-h-[70svh] w-auto max-w-full object-contain"
+        decoding="async"
+        data-lightbox-image
+      />
+
+      <figcaption class="flex flex-col items-center gap-1 text-center">
+        <p class="text-caption font-light italic" data-lightbox-title></p>
+        <p class="text-meta font-light text-on-dark-muted" data-lightbox-meta>
+        </p>
+        <p
+          class="text-fine font-light text-on-dark-muted"
+          aria-live="polite"
+          data-lightbox-counter
+          data-template={t(locale, 'lightbox.counter')}
+        >
+        </p>
+      </figcaption>
+    </figure>
+  </div>
+</dialog>
+
+<style>
+  /* Scroll lock while the dialog is open. Toggled by class, never inline. */
+  :global(body.is-lightbox-open) {
+    overflow: hidden;
+  }
+</style>
+
+<script>
+  type Trigger = HTMLElement;
+
+  const dialogs = document.querySelectorAll<HTMLDialogElement>(
+    '[data-lightbox-dialog]',
+  );
+
+  dialogs.forEach((dialog) => {
+    const group = dialog.getAttribute('data-lightbox-group');
+    if (!group) return;
+
+    const image = dialog.querySelector<HTMLImageElement>(
+      '[data-lightbox-image]',
+    );
+    const titleEl = dialog.querySelector<HTMLElement>('[data-lightbox-title]');
+    const metaEl = dialog.querySelector<HTMLElement>('[data-lightbox-meta]');
+    const counterEl = dialog.querySelector<HTMLElement>(
+      '[data-lightbox-counter]',
+    );
+    const panel = dialog.querySelector<HTMLElement>('[data-lightbox-panel]');
+    const closeBtn = dialog.querySelector<HTMLButtonElement>(
+      '[data-lightbox-close]',
+    );
+    const prevBtn = dialog.querySelector<HTMLButtonElement>(
+      '[data-lightbox-prev]',
+    );
+    const nextBtn = dialog.querySelector<HTMLButtonElement>(
+      '[data-lightbox-next]',
+    );
+
+    if (!image || !titleEl || !metaEl || !counterEl) return;
+
+    const counterTemplate = counterEl.getAttribute('data-template') ?? '';
+    let triggers: Trigger[] = [];
+    let current = 0;
+    let lastFocused: HTMLElement | null = null;
+
+    const selector = `[data-lightbox][data-lightbox-group="${group}"]`;
+
+    function collect(): Trigger[] {
+      return Array.from(document.querySelectorAll<Trigger>(selector)).sort(
+        (a, b) =>
+          Number(a.getAttribute('data-index') ?? 0) -
+          Number(b.getAttribute('data-index') ?? 0),
+      );
+    }
+
+    function render(index: number): void {
+      const trigger = triggers[index];
+      if (!trigger || !image || !titleEl || !metaEl || !counterEl) return;
+      current = index;
+
+      image.setAttribute('src', trigger.getAttribute('data-src') ?? '');
+      image.setAttribute('alt', trigger.getAttribute('data-alt') ?? '');
+      titleEl.textContent = trigger.getAttribute('data-title') ?? '';
+
+      const meta = trigger.getAttribute('data-meta') ?? '';
+      metaEl.textContent = meta;
+      metaEl.hidden = meta.length === 0;
+
+      counterEl.textContent = counterTemplate
+        .replace('{current}', String(index + 1))
+        .replace('{total}', String(triggers.length));
+
+      const single = triggers.length < 2;
+      prevBtn?.toggleAttribute('hidden', single);
+      nextBtn?.toggleAttribute('hidden', single);
+      counterEl.hidden = single;
+    }
+
+    function step(delta: number): void {
+      if (triggers.length < 2) return;
+      const next = (current + delta + triggers.length) % triggers.length;
+      render(next);
+    }
+
+    function open(trigger: Trigger): void {
+      triggers = collect();
+      const index = triggers.indexOf(trigger);
+      if (index < 0) return;
+      lastFocused = trigger;
+      render(index);
+      document.body.classList.add('is-lightbox-open');
+      dialog.showModal();
+      closeBtn?.focus();
+    }
+
+    document.addEventListener('click', (event) => {
+      const target = event.target as Element | null;
+      const trigger = target?.closest<Trigger>(selector);
+      if (!trigger) return;
+      event.preventDefault();
+      open(trigger);
+    });
+
+    closeBtn?.addEventListener('click', () => dialog.close());
+    prevBtn?.addEventListener('click', () => step(-1));
+    nextBtn?.addEventListener('click', () => step(1));
+
+    // Backdrop click: the dialog element itself fills the viewport, the panel
+    // does not, so a click landing on the dialog is a click outside the panel.
+    dialog.addEventListener('click', (event) => {
+      const target = event.target as Node | null;
+      if (target && panel && panel.contains(target)) return;
+      if (target === dialog) dialog.close();
+    });
+
+    dialog.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        step(-1);
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        step(1);
+      }
+    });
+
+    dialog.addEventListener('close', () => {
+      document.body.classList.remove('is-lightbox-open');
+      lastFocused?.focus();
+      lastFocused = null;
+    });
+  });
+</script>

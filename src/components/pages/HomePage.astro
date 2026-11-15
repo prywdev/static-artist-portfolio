@@ -1,0 +1,54 @@
+---
+import BackToTop from '~/components/BackToTop.astro';
+import Slideshow from '~/components/Slideshow.astro';
+import BaseLayout from '~/layouts/BaseLayout.astro';
+import { path, type Locale } from '~/i18n/routes';
+import { t } from '~/i18n/ui';
+import { getFeaturedExhibitions, getSite } from '~/lib/content';
+
+/**
+ * The home page: one full-bleed slideshow of the featured exhibitions, newest
+ * first. Everything else on the page is supplied by the layout.
+ */
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+
+const site = await getSite();
+const featured = await getFeaturedExhibitions(locale);
+
+/** `order` drives the catalogue; the hero follows the calendar instead. */
+const slideEntries = [...featured].sort(
+  (a, b) => b.data.date.getTime() - a.data.date.getTime(),
+);
+
+const slides = slideEntries.map((entry) => ({
+  title: entry.data.title,
+  venue: entry.data.venue,
+  dateLabel: entry.data.dateLabel,
+  href: path('exhibitions', locale, entry.data.slug),
+  image: entry.data.cover,
+  alt: entry.data.coverAlt,
+}));
+
+const cover = slideEntries[0]?.data.cover;
+---
+
+<BaseLayout
+  locale={locale}
+  routeKey="home"
+  title={t(locale, 'nav.home')}
+  description={t(locale, 'home.description', { artist: site.artistName })}
+  image={cover}
+  isHome
+  bleed
+>
+  {/* The slides carry <h2>s, so the page still needs its single <h1>. */}
+  <h1 class="sr-only">{site.artistName}</h1>
+
+  <Slideshow locale={locale} slides={slides} />
+
+  <BackToTop locale={locale} />
+</BaseLayout>

@@ -1,0 +1,68 @@
+---
+import { IMAGE_WIDTHS } from '~/config/site';
+import type { Artwork } from '~/content.config';
+import type { Locale } from '~/i18n/routes';
+import { t } from '~/i18n/ui';
+
+/**
+ * Painting tile. It is a <button>, not a link: activating it opens the page's
+ * <Lightbox> with the matching `group`. All the data the lightbox needs travels
+ * on `data-*` attributes so the lightbox only ever sets text and src.
+ *
+ * Images live under `/public`, so a plain <img> is used — `astro:assets` cannot
+ * resolve root-relative public paths.
+ */
+interface Props {
+  artwork: Artwork;
+  locale: Locale;
+  index: number;
+  group: string;
+  eager?: boolean;
+}
+
+const { artwork, locale, index, group, eager = false } = Astro.props;
+
+const meta = [artwork.dimensions, artwork.material]
+  .filter((part): part is string => Boolean(part && part.length > 0))
+  .join(', ');
+
+const box = IMAGE_WIDTHS.card[IMAGE_WIDTHS.card.length - 1];
+const sizes = '(min-width: 64rem) 30vw, (min-width: 40rem) 45vw, 100vw';
+---
+
+<button
+  type="button"
+  class="group block w-full cursor-zoom-in text-left focus-visible:outline-offset-4"
+  aria-label={t(locale, 'lightbox.open', { title: artwork.title })}
+  data-lightbox
+  data-lightbox-group={group}
+  data-index={index}
+  data-src={artwork.image}
+  data-title={artwork.title}
+  data-meta={meta}
+  data-alt={artwork.alt}
+>
+  <div class="overflow-hidden bg-hairline">
+    <img
+      src={artwork.image}
+      alt={artwork.alt}
+      width={box}
+      height={box}
+      sizes={sizes}
+      loading={eager ? 'eager' : 'lazy'}
+      decoding={eager ? 'sync' : 'async'}
+      fetchpriority={eager ? 'high' : 'auto'}
+      class="aspect-square h-full w-full object-cover transition-transform duration-500 ease-gentle group-hover:scale-105 group-focus-visible:scale-105 motion-reduce:transform-none motion-reduce:group-hover:scale-100 motion-reduce:group-focus-visible:scale-100"
+    />
+  </div>
+
+  <p class="mt-4 text-center text-caption font-light italic text-ink">
+    {artwork.title}
+  </p>
+
+  {
+    meta.length > 0 && (
+      <p class="mt-1 text-center text-meta font-light text-ink-muted">{meta}</p>
+    )
+  }
+</button>

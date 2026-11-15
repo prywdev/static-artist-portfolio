@@ -1,0 +1,50 @@
+---
+import {
+  LOCALES,
+  LOCALE_LABELS,
+  LOCALE_TAGS,
+  alternatePath,
+  type Locale,
+  type RouteKey,
+} from '~/i18n/routes';
+import { t } from '~/i18n/ui';
+
+interface Props {
+  locale: Locale;
+  routeKey: RouteKey;
+  slug?: string;
+  class?: string;
+}
+
+const { locale, routeKey, slug, class: className = '' } = Astro.props;
+---
+
+<div
+  class:list={['flex items-center gap-2 text-nav uppercase', className]}
+  aria-label={t(locale, 'lang.label')}
+>
+  {
+    LOCALES.map((target, index) => (
+      <>
+        {index > 0 && <span class="text-ink-muted" aria-hidden="true">/</span>}
+        {target === locale ? (
+          <span
+            class="inline-flex min-h-11 min-w-9 items-center justify-center text-ink"
+            aria-current="true"
+          >
+            {LOCALE_LABELS[target]}
+          </span>
+        ) : (
+          <a
+            class="inline-flex min-h-11 min-w-9 items-center justify-center text-ink-muted transition-colors hover:text-ink focus-visible:text-ink"
+            href={alternatePath(routeKey, target, slug)}
+            hreflang={LOCALE_TAGS[target]}
+            lang={LOCALE_TAGS[target]}
+          >
+            {LOCALE_LABELS[target]}
+          </a>
+        )}
+      </>
+    ))
+  }
+</div>

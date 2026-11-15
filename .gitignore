@@ -1,0 +1,25 @@
+# build output
+dist/
+.astro/
+
+# dependencies
+node_modules/
+
+# secrets — never commit real values, only .env.example
+.env
+.env.*
+!.env.example
+
+# cloudflare
+.wrangler/
+
+# logs & os
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+
+# never use npm/yarn in this project
+package-lock.json
+yarn.lock

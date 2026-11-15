@@ -1,0 +1,14 @@
+---
+import type { CollectionEntry } from 'astro:content';
+
+import AlbumPage from '~/components/pages/AlbumPage.astro';
+import { slugPathsFor } from '~/lib/content';
+
+export async function getStaticPaths() {
+  return slugPathsFor('albums', 'es');
+}
+
+const { entry } = Astro.props as { entry: CollectionEntry<'albums'> };
+---
+
+<AlbumPage locale="es" entry={entry} />

@@ -1,0 +1,35 @@
+---
+import { IMAGE_WIDTHS } from '~/config/site';
+
+/**
+ * The cropped, full-bleed panoramic strip above the biography and contact
+ * pages. Above the fold on those pages, so it loads eagerly.
+ *
+ * Plain <img>: the source lives under `/public` and cannot be processed by
+ * `astro:assets`.
+ */
+interface Props {
+  image: string;
+  alt: string;
+  class?: string;
+}
+
+const { image, alt, class: className } = Astro.props;
+
+const width = IMAGE_WIDTHS.banner[IMAGE_WIDTHS.banner.length - 1];
+const height = Math.round(width / 6);
+---
+
+<div class:list={['w-full overflow-hidden bg-hairline', className]}>
+  <img
+    src={image}
+    alt={alt}
+    width={width}
+    height={height}
+    sizes="100vw"
+    loading="eager"
+    decoding="sync"
+    fetchpriority="high"
+    class="aspect-[16/9] h-full w-full object-cover sm:aspect-[3/1] lg:aspect-[6/1]"
+  />
+</div>

@@ -1,0 +1,110 @@
+---
+import BackToTop from '~/components/BackToTop.astro';
+import MediaCard from '~/components/MediaCard.astro';
+import SectionHeading from '~/components/SectionHeading.astro';
+import { GRID } from '~/config/site';
+import BaseLayout from '~/layouts/BaseLayout.astro';
+import { path, type Locale } from '~/i18n/routes';
+import { t } from '~/i18n/ui';
+import { getExhibitions, getSite } from '~/lib/content';
+
+/**
+ * The exhibitions catalogue: a heading and a grid of square cards, one per
+ * exhibition, in the `order` given by the content.
+ */
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+
+const site = await getSite();
+const exhibitions = await getExhibitions(locale);
+
+const title = t(locale, 'exhibitions.title');
+/** No content entry owns this page, so its meta copy comes from the UI strings. */
+const description = t(locale, 'exhibitions.description', {
+  artist: site.artistName,
+});
+
+const origin = Astro.site;
+const absolute = (pathname: string) =>
+  origin ? new URL(pathname, origin).href : pathname;
+
+const listPath = path('exhibitions', locale);
+
+/** How many cards load eagerly: the first row the visitor actually sees. */
+const EAGER_CARDS = 2;
+
+const jsonLd: Record<string, unknown>[] = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: title,
+    description,
+    url: absolute(listPath),
+    inLanguage: locale,
+    hasPart: exhibitions.map((entry) => ({
+      '@type': 'ExhibitionEvent',
+      name: entry.data.title,
+      startDate: entry.data.date.toISOString(),
+      url: absolute(path('exhibitions', locale, entry.data.slug)),
+    })),
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      {
+        '@type': 'ListItem',
+        position: 1,
+        name: t(locale, 'nav.home'),
+        item: absolute(path('home', locale)),
+      },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: title,
+        item: absolute(listPath),
+      },
+    ],
+  },
+];
+---
+
+<BaseLayout
+  locale={locale}
+  routeKey="exhibitions"
+  title={title}
+  description={description}
+  image={exhibitions[0]?.data.cover}
+  jsonLd={jsonLd}
+>
+  <div class="container-content">
+    <SectionHeading text={title} />
+
+    {
+      exhibitions.length === 0 ? (
+        <p class="text-caption font-light text-ink-muted">
+          {t(locale, 'exhibitions.empty')}
+        </p>
+      ) : (
+        <ul role="list" class:list={['grid', GRID.columnsClass, GRID.gapClass]}>
+          {exhibitions.map((entry, index) => (
+            <li>
+              <MediaCard
+                href={path('exhibitions', locale, entry.data.slug)}
+                image={entry.data.cover}
+                alt={entry.data.coverAlt}
+                caption={entry.data.title}
+                eager={index < EAGER_CARDS}
+              />
+            </li>
+          ))}
+        </ul>
+      )
+    }
+  </div>
+
+  <BackToTop locale={locale} />
+</BaseLayout>

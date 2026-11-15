@@ -1,0 +1,50 @@
+---
+import { IMAGE_WIDTHS } from '~/config/site';
+
+/**
+ * Catalogue tile: square image on top, centred caption below (max two lines).
+ * The whole tile is a single link.
+ *
+ * Images live under `/public`, so they are referenced as root-relative strings
+ * and cannot be processed by `astro:assets`; a plain <img> is used instead.
+ */
+interface Props {
+  href: string;
+  image: string;
+  alt: string;
+  caption: string;
+  eager?: boolean;
+}
+
+const { href, image, alt, caption, eager = false } = Astro.props;
+
+/** Square box; dimensions come from the shared width scale, never a literal. */
+const box = IMAGE_WIDTHS.card[IMAGE_WIDTHS.card.length - 1];
+const sizes = '(min-width: 64rem) 30vw, (min-width: 40rem) 45vw, 100vw';
+---
+
+<a
+  href={href}
+  class="group block focus-visible:outline-offset-4"
+  data-media-card
+>
+  <div class="overflow-hidden bg-hairline">
+    <img
+      src={image}
+      alt={alt}
+      width={box}
+      height={box}
+      sizes={sizes}
+      loading={eager ? 'eager' : 'lazy'}
+      decoding={eager ? 'sync' : 'async'}
+      fetchpriority={eager ? 'high' : 'auto'}
+      class="aspect-square h-full w-full object-cover transition-transform duration-500 ease-gentle group-hover:scale-105 group-focus-visible:scale-105 motion-reduce:transform-none motion-reduce:group-hover:scale-100 motion-reduce:group-focus-visible:scale-100"
+    />
+  </div>
+
+  <p
+    class="mt-4 line-clamp-2 text-center text-caption font-light text-balance text-ink"
+  >
+    {caption}
+  </p>
+</a>

@@ -1,0 +1,236 @@
+---
+import { render } from 'astro:content';
+
+import ArtworkCard from '~/components/ArtworkCard.astro';
+import BackToTop from '~/components/BackToTop.astro';
+import Lightbox from '~/components/Lightbox.astro';
+import SectionHeading from '~/components/SectionHeading.astro';
+import { GRID } from '~/config/site';
+import BaseLayout from '~/layouts/BaseLayout.astro';
+import { path, type Locale } from '~/i18n/routes';
+import { t } from '~/i18n/ui';
+import { getExhibition } from '~/lib/content';
+
+/**
+ * A single exhibition: title, metadata, the poster floated beside the
+ * curatorial text, the credit line and the grid of works.
+ */
+interface Props {
+  locale: Locale;
+  slug: string;
+}
+
+const { locale, slug } = Astro.props;
+
+const entry = await getExhibition(locale, slug);
+if (!entry) {
+  throw new Error(`Missing exhibition entry: ${locale}/${slug}`);
+}
+
+const { Content } = await render(entry);
+const data = entry.data;
+
+/** One lightbox per page; every ArtworkCard on it shares this group name. */
+const group = `exhibition-${locale}-${data.slug}`;
+
+const origin = Astro.site;
+const absolute = (pathname: string) =>
+  origin ? new URL(pathname, origin).href : pathname;
+
+const detailPath = path('exhibitions', locale, data.slug);
+
+const meta = [
+  { label: t(locale, 'exhibition.venue'), value: data.venue },
+  { label: t(locale, 'exhibition.date'), value: data.dateLabel },
+  { label: t(locale, 'exhibition.place'), value: data.city },
+];
+
+const jsonLd: Record<string, unknown>[] = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'ExhibitionEvent',
+    name: data.title,
+    description: data.description,
+    startDate: data.date.toISOString(),
+    url: absolute(detailPath),
+    image: absolute(data.cover),
+    inLanguage: locale,
+    location: {
+      '@type': 'Place',
+      name: data.venue,
+      address: {
+        '@type': 'PostalAddress',
+        addressLocality: data.city,
+      },
+    },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      {
+        '@type': 'ListItem',
+        position: 1,
+        name: t(locale, 'nav.home'),
+        item: absolute(path('home', locale)),
+      },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: t(locale, 'exhibitions.title'),
+        item: absolute(path('exhibitions', locale)),
+      },
+      {
+        '@type': 'ListItem',
+        position: 3,
+        name: data.title,
+        item: absolute(detailPath),
+      },
+    ],
+  },
+];
+---
+
+<BaseLayout
+  locale={locale}
+  routeKey="exhibitions"
+  slug={data.slug}
+  title={data.title}
+  description={data.description}
+  image={data.cover}
+  ogType="article"
+  jsonLd={jsonLd}
+>
+  <article class="container-content max-w-4/5">
+    <h1 class="max-w-[78ch] text-page-title font-light text-balance text-ink">
+      {data.title}
+    </h1>
+
+    <dl
+      class="mt-8 flex max-w-[78ch] flex-col gap-1 text-meta font-light text-ink-muted"
+    >
+      {
+        meta.map((row) => (
+          <div class="flex gap-2">
+            <dt class="meta-label text-black font-bold uppercase">{row.label}</dt>
+            <dd>{row.value}</dd>
+          </div>
+        ))
+      }
+    </dl>
+
+    <div class="mt-10 md:mt-12">
+      {
+        data.poster && (
+          <img
+            src={data.poster}
+            alt={data.posterAlt ?? data.coverAlt}
+            loading="lazy"
+            decoding="async"
+            class="mb-6 w-2/3 max-w-xs md:float-left md:mb-4 md:mr-8 md:w-1/5"
+          />
+        )
+      }
+
+      <div class="curatorial">
+        <Content />
+      </div>
+
+      <div class="clear-both"></div>
+    </div>
+
+    {
+      data.credit && (
+        <p
+          class="mt-10 max-w-full text-right text-meta font-light italic text-ink-muted"
+        >
+          <span class="meta-label">{t(locale, 'exhibition.textBy')}</span>{' '}{data.credit}
+        </p>
+      )
+    }
+
+    {
+      data.works.length > 0 && (
+        <section class="mt-16 md:mt-20">
+          <SectionHeading as="h2" text={t(locale, 'exhibition.works')} />
+
+          <ul role="list" class:list={['grid', GRID.columnsClass, GRID.gapClass]}>
+            {data.works.map((artwork, index) => (
+              <li>
+                <ArtworkCard
+                  artwork={artwork}
+                  locale={locale}
+                  index={index}
+                  group={group}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )
+    }
+  </article>
+
+  <Lightbox locale={locale} group={group} />
+
+  <BackToTop locale={locale} />
+</BaseLayout>
+
+<style>
+  /* The label/value colon is punctuation, so it lives in CSS, not in ui.ts. */
+  .meta-label::after {
+    content: ":";
+  }
+
+  /*
+    Minimal prose rules for the rendered Markdown body. There is no typography
+    plugin in this project, so the few elements the curatorial texts use are
+    styled here from the design tokens.
+  */
+  .curatorial {
+    font-size: var(--text-caption);
+    line-height: 1.75;
+    color: var(--color-ink);
+    text-wrap: pretty;
+    text-align: justify;
+    /* The container is 1400px wide; unconstrained that is a ~150 character
+       measure. Cap the line length while letting the floated poster sit
+       outside the cap. */
+    max-inline-size: 100%;
+  }
+
+  .curatorial :global(p) {
+    margin-block: 1em;
+  }
+
+  .curatorial :global(p:first-child) {
+    margin-block-start: 0;
+  }
+
+  .curatorial :global(h2) {
+    margin-block: 2em 0.75em;
+    font-size: var(--text-eyebrow);
+    font-weight: 400;
+    line-height: var(--text-eyebrow--line-height);
+    color: var(--color-ink);
+  }
+
+  .curatorial :global(h2:first-child) {
+    margin-block-start: 0;
+  }
+
+  .curatorial :global(em) {
+    font-style: italic;
+  }
+
+  .curatorial :global(strong) {
+    font-weight: 400;
+    color: var(--color-ink-strong);
+  }
+
+  .curatorial :global(a) {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+</style>

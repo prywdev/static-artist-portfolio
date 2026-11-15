@@ -1,0 +1,58 @@
+---
+import type { Locale } from '~/i18n/routes';
+import { t } from '~/i18n/ui';
+
+/**
+ * Round floating button, bottom-right. Appears once the page has been scrolled
+ * past roughly one viewport height and smooth-scrolls back to the top.
+ */
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+---
+
+<button
+  type="button"
+  class="fixed bottom-6 right-6 z-30 inline-flex h-12 w-12 items-center justify-center rounded-pill border border-hairline bg-paper text-ink opacity-0 shadow-sm transition-opacity ease-gentle pointer-events-none hover:bg-hairline"
+  data-back-to-top
+>
+  <span class="sr-only">{t(locale, 'backToTop')}</span>
+  <svg
+    class="h-5 w-5"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.25"
+    aria-hidden="true"
+  >
+    <path d="M12 20V5M5 12l7-7 7 7"></path>
+  </svg>
+</button>
+
+<script>
+  const button = document.querySelector<HTMLButtonElement>('[data-back-to-top]');
+
+  if (button) {
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    const sync = () => {
+      const visible = window.scrollY > window.innerHeight;
+      button.classList.toggle('opacity-0', !visible);
+      button.classList.toggle('pointer-events-none', !visible);
+      button.toggleAttribute('inert', !visible);
+    };
+
+    button.addEventListener('click', () => {
+      window.scrollTo({
+        top: 0,
+        behavior: motion.matches ? 'auto' : 'smooth',
+      });
+    });
+
+    window.addEventListener('scroll', sync, { passive: true });
+    window.addEventListener('resize', sync, { passive: true });
+    sync();
+  }
+</script>

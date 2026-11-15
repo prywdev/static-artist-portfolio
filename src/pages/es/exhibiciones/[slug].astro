@@ -1,0 +1,13 @@
+---
+import type { GetStaticPaths } from 'astro';
+
+import ExhibitionPage from '~/components/pages/ExhibitionPage.astro';
+import { slugPathsFor } from '~/lib/content';
+
+export const getStaticPaths = (async () =>
+  slugPathsFor('exhibitions', 'es')) satisfies GetStaticPaths;
+
+const { slug } = Astro.params;
+---
+
+<ExhibitionPage locale="es" slug={slug!} />

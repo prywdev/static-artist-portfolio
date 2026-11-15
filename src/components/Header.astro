@@ -1,0 +1,168 @@
+---
+import LangSwitch from './LangSwitch.astro';
+import {
+  NAV_ORDER,
+  isActiveRoute,
+  path,
+  type Locale,
+  type RouteKey,
+} from '~/i18n/routes';
+import { t, type UIKey } from '~/i18n/ui';
+import { getSite } from '~/lib/content';
+
+interface Props {
+  locale: Locale;
+  routeKey: RouteKey;
+  slug?: string;
+}
+
+const { locale, routeKey, slug } = Astro.props;
+
+const site = await getSite();
+const pathname = Astro.url.pathname;
+
+const navItems = NAV_ORDER.map((key) => ({
+  key,
+  href: path(key, locale),
+  label: t(locale, `nav.${key}` as UIKey),
+  active: isActiveRoute(pathname, key, locale),
+}));
+---
+
+<header
+  class="sticky top-0 z-40 border-b border-hairline bg-paper/95 backdrop-blur-sm"
+>
+  <a
+    href="#main"
+    class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:bg-paper focus:px-4 focus:py-2 focus:text-nav"
+  >
+    {t(locale, 'nav.skip')}
+  </a>
+
+  <div
+    class="container-content flex h-(--header-h) items-center justify-between gap-4 lg:gap-6"
+  >
+    <a
+      href={path('home', locale)}
+      class="font-display text-wordmark font-light whitespace-nowrap text-ink"
+    >
+      {site.wordmark}
+    </a>
+
+    <nav
+      class="hidden lg:flex lg:items-center lg:gap-7"
+      aria-label={t(locale, 'nav.label')}
+    >
+      {
+        navItems.map((item) => (
+          <a
+            href={item.href}
+            class="link-underline text-nav uppercase text-ink transition-opacity hover:opacity-70"
+            aria-current={item.active ? 'page' : undefined}
+          >
+            {item.label}
+          </a>
+        ))
+      }
+    </nav>
+
+    <div class="flex items-center gap-4">
+      <LangSwitch
+        locale={locale}
+        routeKey={routeKey}
+        slug={slug}
+        class="hidden sm:flex"
+      />
+
+      <button
+        type="button"
+        class="-mr-2 inline-flex h-11 w-11 items-center justify-center lg:hidden"
+        aria-controls="mobile-nav"
+        aria-expanded="false"
+        data-menu-toggle
+        data-label-open={t(locale, 'nav.open')}
+        data-label-close={t(locale, 'nav.close')}
+      >
+        <span class="sr-only" data-menu-label>{t(locale, 'nav.open')}</span>
+        <svg
+          class="h-5 w-5"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.25"
+          aria-hidden="true"
+        >
+          <path d="M1 5h18M1 10h18M1 15h18" data-icon-open></path>
+          <path d="M3 3l14 14M17 3L3 17" class="hidden" data-icon-close></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <nav
+    id="mobile-nav"
+    class="hidden border-t border-hairline lg:hidden"
+    aria-label={t(locale, 'nav.label')}
+    data-mobile-nav
+  >
+    <ul class="container-content flex flex-col py-2">
+      {
+        navItems.map((item) => (
+          <li>
+            <a
+              href={item.href}
+              class="block py-3 text-nav uppercase text-ink"
+              aria-current={item.active ? 'page' : undefined}
+            >
+              {item.label}
+            </a>
+          </li>
+        ))
+      }
+      <li class="py-3 sm:hidden">
+        <LangSwitch locale={locale} routeKey={routeKey} slug={slug} />
+      </li>
+    </ul>
+  </nav>
+</header>
+
+<script>
+  const toggle = document.querySelector<HTMLButtonElement>('[data-menu-toggle]');
+  const nav = document.querySelector<HTMLElement>('[data-mobile-nav]');
+  const label = document.querySelector<HTMLElement>('[data-menu-label]');
+  const iconOpen = document.querySelector<SVGPathElement>('[data-icon-open]');
+  const iconClose = document.querySelector<SVGPathElement>('[data-icon-close]');
+
+  if (toggle && nav) {
+    function setOpen(next: boolean): void {
+      if (!toggle || !nav) return;
+      toggle.setAttribute('aria-expanded', String(next));
+      nav.classList.toggle('hidden', !next);
+      iconOpen?.classList.toggle('hidden', next);
+      iconClose?.classList.toggle('hidden', !next);
+      if (label) {
+        const key = next ? 'data-label-close' : 'data-label-open';
+        label.textContent = toggle.getAttribute(key) ?? '';
+      }
+    }
+
+    const isOpen = () => toggle.getAttribute('aria-expanded') === 'true';
+
+    toggle.addEventListener('click', () => setOpen(!isOpen()));
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && isOpen()) {
+        setOpen(false);
+        toggle.focus();
+      }
+    });
+
+    document.addEventListener('click', (event) => {
+      if (!isOpen()) return;
+      const target = event.target as Node | null;
+      if (!target) return;
+      if (nav.contains(target) || toggle.contains(target)) return;
+      setOpen(false);
+    });
+  }
+</script>

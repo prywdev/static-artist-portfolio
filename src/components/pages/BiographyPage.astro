@@ -1,0 +1,214 @@
+---
+import { render } from 'astro:content';
+
+import PageBanner from '~/components/PageBanner.astro';
+import BaseLayout from '~/layouts/BaseLayout.astro';
+import { absoluteUrl, path, type Locale } from '~/i18n/routes';
+import { t } from '~/i18n/ui';
+import { getPage, getSite } from '~/lib/content';
+
+/**
+ * Biography: full-bleed banner, then two columns that stack on small screens.
+ * Left  — the Markdown body, introduced by the artist name as the <h1>.
+ * Right — `columnTwo`, the pull quote, the signature and the social handles.
+ */
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+
+const entry = await getPage(locale, 'biography');
+if (!entry) {
+  throw new Error(`Missing src/content/pages/${locale}/biography.md`);
+}
+
+const page = entry.data;
+const { Content } = await render(entry);
+
+const site = await getSite();
+const origin = Astro.site ?? new URL(Astro.url.origin);
+const pagePath = path('biography', locale);
+
+const jsonLd: Record<string, unknown>[] = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'AboutPage',
+    name: page.title,
+    description: page.description,
+    url: absoluteUrl(pagePath, origin),
+    ...(page.banner ? { image: absoluteUrl(page.banner, origin) } : {}),
+    mainEntity: {
+      '@type': 'Person',
+      name: site.artistName,
+      jobTitle: 'Visual artist',
+      ...(site.social.length > 0
+        ? { sameAs: site.social.map((link) => link.url) }
+        : {}),
+    },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      {
+        '@type': 'ListItem',
+        position: 1,
+        name: t(locale, 'nav.home'),
+        item: absoluteUrl(path('home', locale), origin),
+      },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: page.title,
+        item: absoluteUrl(pagePath, origin),
+      },
+    ],
+  },
+];
+---
+
+<BaseLayout
+  locale={locale}
+  routeKey="biography"
+  title={page.title}
+  description={page.description}
+  image={page.banner}
+  jsonLd={jsonLd}
+  bleed
+>
+  {
+    page.banner && page.bannerAlt && (
+      <PageBanner image={page.banner} alt={page.bannerAlt} />
+    )
+  }
+
+  <div class="container-content py-10 md:py-14">
+    <div class="grid gap-x-16 gap-y-10 lg:grid-cols-2">
+      <div>
+        <h1 class="text-page-title font-light text-ink">{site.artistName}</h1>
+        <div class="bio-prose mt-8">
+          <Content />
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-6">
+        {
+          page.columnTwo.map((paragraph) => (
+            <p class="text-caption font-light text-ink">{paragraph}</p>
+          ))
+        }
+
+        {
+          page.pullQuote && (
+            <p class="text-caption font-light italic text-ink">
+              {page.pullQuote}
+            </p>
+          )
+        }
+
+        {
+          page.signature && (
+            <p class="text-caption font-normal text-ink">{page.signature}</p>
+          )
+        }
+
+        {
+          site.social.length > 0 && (
+            <ul class="mt-6 flex list-none flex-col gap-4 lg:items-end">
+              {site.social.map((link) => (
+                <li class="lg:text-right">
+                  <a
+                    href={link.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="link-underline inline-block text-caption font-normal italic text-ink"
+                  >
+                    {link.handle}
+                  </a>
+                  <p class="text-meta font-light text-ink-muted">
+                    {link.network}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )
+        }
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+
+<style>
+  /*
+    There is no typography plugin on purpose: the rendered Markdown is styled
+    here with the project's own tokens. `:global` is required because the HTML
+    comes from <Content /> and therefore carries no scope attribute.
+  */
+  .bio-prose {
+    font-size: var(--text-caption);
+    line-height: var(--text-caption--line-height);
+    font-weight: 300;
+    color: var(--color-ink);
+  }
+
+  .bio-prose :global(p) {
+    margin-block: 0;
+  }
+
+  .bio-prose :global(* + p),
+  .bio-prose :global(* + ul),
+  .bio-prose :global(* + ol),
+  .bio-prose :global(* + blockquote) {
+    margin-top: 1.5rem;
+  }
+
+  .bio-prose :global(h2),
+  .bio-prose :global(h3) {
+    font-size: var(--text-eyebrow);
+    line-height: var(--text-eyebrow--line-height);
+    letter-spacing: var(--text-eyebrow--letter-spacing);
+    font-weight: 400;
+    margin-top: 2.5rem;
+  }
+
+  .bio-prose :global(em) {
+    font-style: italic;
+  }
+
+  .bio-prose :global(strong) {
+    font-weight: 500;
+  }
+
+  .bio-prose :global(ul),
+  .bio-prose :global(ol) {
+    padding-inline-start: 1.25rem;
+  }
+
+  .bio-prose :global(li + li) {
+    margin-top: 0.5rem;
+  }
+
+  .bio-prose :global(blockquote) {
+    font-style: italic;
+    color: var(--color-ink-muted);
+    border-inline-start: 1px solid var(--color-hairline);
+    padding-inline-start: 1rem;
+  }
+
+  .bio-prose :global(a) {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .bio-prose :global(hr) {
+    border: 0;
+    border-top: 1px solid var(--color-hairline);
+    margin-block: 2.5rem;
+  }
+
+  .bio-prose :global(img) {
+    margin-block: 2rem;
+  }
+</style>

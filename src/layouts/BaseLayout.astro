@@ -1,0 +1,87 @@
+---
+import '@fontsource-variable/jost';
+import '~/styles/global.css';
+
+import Footer from '~/components/Footer.astro';
+import Header from '~/components/Header.astro';
+import Seo from '~/components/Seo.astro';
+import { LOCALE_TAGS, type Locale, type RouteKey } from '~/i18n/routes';
+
+interface Props {
+  locale: Locale;
+  routeKey: RouteKey;
+  slug?: string;
+  title: string;
+  description: string;
+  image?: string;
+  ogType?: 'website' | 'article';
+  noindex?: boolean;
+  jsonLd?: Record<string, unknown>[];
+  isHome?: boolean;
+  /** Home is edge-to-edge; inner pages get the standard top padding. */
+  bleed?: boolean;
+}
+
+const {
+  locale,
+  routeKey,
+  slug,
+  title,
+  description,
+  image,
+  ogType,
+  noindex,
+  jsonLd,
+  isHome = false,
+  bleed = false,
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang={LOCALE_TAGS[locale]}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    {/* A meta value cannot read a CSS custom property; this must mirror
+        --color-paper in src/styles/global.css. */}
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="generator" content={Astro.generator} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+
+    <Seo
+      locale={locale}
+      routeKey={routeKey}
+      slug={slug}
+      title={title}
+      description={description}
+      image={image}
+      ogType={ogType}
+      noindex={noindex}
+      jsonLd={jsonLd}
+      isHome={isHome}
+    />
+
+    <slot name="head" />
+  </head>
+
+  <body class="flex min-h-svh flex-col">
+    <Header locale={locale} routeKey={routeKey} slug={slug} />
+
+    <main
+      id="main"
+      tabindex="-1"
+      class:list={[
+        'flex-1 scroll-mt-(--header-h) focus:outline-none',
+        !bleed && 'py-10 md:py-14',
+      ]}
+    >
+      <slot />
+    </main>
+
+    <Footer locale={locale} />
+
+    <slot name="body-end" />
+  </body>
+</html>

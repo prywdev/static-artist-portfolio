@@ -1,0 +1,419 @@
+---
+import { IMAGE_WIDTHS, SLIDESHOW } from '~/config/site';
+import type { Locale } from '~/i18n/routes';
+import { t } from '~/i18n/ui';
+
+/**
+ * The home hero. Full-bleed, one slide visible at a time, autoplaying.
+ *
+ * Images live under `/public`, so they are plain <img> elements — they cannot
+ * be processed by `astro:assets`, which only handles imported or remote assets.
+ */
+export interface Slide {
+  title: string;
+  venue: string;
+  dateLabel: string;
+  href: string;
+  image: string;
+  alt: string;
+}
+
+interface Props {
+  locale: Locale;
+  slides: Slide[];
+}
+
+const { locale, slides } = Astro.props;
+
+const slideWidth = IMAGE_WIDTHS.slide[IMAGE_WIDTHS.slide.length - 1];
+/** 16:9 is the reference crop; object-cover handles everything else. */
+const slideHeight = Math.round((slideWidth * 9) / 16);
+
+/* Hidden below lg: at 390px and 768px the edge arrows land on top of the hero
+   copy. Swipe and the dots already cover those widths. */
+const arrowClass =
+  'absolute top-1/2 z-20 hidden h-12 w-12 -translate-y-1/2 items-center justify-center text-on-dark transition-opacity hover:opacity-70 focus-visible:outline-on-dark lg:inline-flex';
+---
+
+{
+  slides.length > 0 && (
+    <section
+      class="relative isolate grid h-[calc(100svh-var(--header-h))] w-full overflow-hidden bg-ink-strong"
+      aria-roledescription="carousel"
+      aria-label={t(locale, 'home.slideshow')}
+      data-slideshow
+      data-interval={SLIDESHOW.intervalMs}
+      data-autoplay={String(SLIDESHOW.autoplay)}
+      data-swipe={SLIDESHOW.swipeThresholdPx}
+    >
+      {slides.map((slide, index) => (
+        <article
+          class:list={[
+            'relative isolate col-start-1 row-start-1 h-full w-full transition-opacity ease-gentle',
+            index === 0 ? 'opacity-100' : 'opacity-0 pointer-events-none',
+          ]}
+          aria-roledescription="slide"
+          aria-hidden={index === 0 ? undefined : 'true'}
+          data-slide
+          data-index={index}
+          data-title={slide.title}
+        >
+          <img
+            src={slide.image}
+            alt={slide.alt}
+            width={slideWidth}
+            height={slideHeight}
+            sizes="100vw"
+            loading={index === 0 ? 'eager' : 'lazy'}
+            decoding={index === 0 ? 'sync' : 'async'}
+            fetchpriority={index === 0 ? 'high' : 'auto'}
+            class="absolute inset-0 -z-10 h-full w-full object-cover"
+          />
+
+          {/* Scrim so white type stays legible over any photograph. */}
+          <div
+            class="absolute inset-0 -z-10 bg-linear-to-r from-overlay from-10% via-overlay-soft via-55% to-transparent"
+            aria-hidden="true"
+          />
+
+          <div class="container-content flex h-full flex-col justify-center">
+            <div
+              class="max-w-3xl animate-fade-in-up animate-delay-200 lg:pr-16"
+              data-slide-text
+            >
+              <h2 class="text-hero font-light text-balance text-on-dark">
+                {slide.title}
+              </h2>
+
+              <p class="mt-6 text-hero-sub font-light text-on-dark-muted">
+                {slide.venue}
+              </p>
+
+              <p class="mt-2 text-caption font-light text-on-dark-muted">
+                {slide.dateLabel}
+              </p>
+
+              <a
+                href={slide.href}
+                class="mt-8 inline-flex items-center rounded-pill bg-ink-strong px-7 py-3 text-caption font-normal text-on-dark transition-opacity hover:opacity-80"
+                tabindex={index === 0 ? undefined : -1}
+                data-slide-link
+              >
+                {t(locale, 'home.readMore')}
+              </a>
+            </div>
+          </div>
+        </article>
+      ))}
+
+      {slides.length > 1 && (
+        <>
+          <button
+            type="button"
+            class:list={[arrowClass, 'left-4']}
+            data-slide-prev
+          >
+            <span class="sr-only">{t(locale, 'home.prev')}</span>
+            <svg
+              class="h-8 w-8"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1"
+              aria-hidden="true"
+            >
+              <path d="M15 4L7 12l8 8" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            class:list={[arrowClass, 'right-4']}
+            data-slide-next
+          >
+            <span class="sr-only">{t(locale, 'home.next')}</span>
+            <svg
+              class="h-8 w-8"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1"
+              aria-hidden="true"
+            >
+              <path d="M9 4l8 8-8 8" />
+            </svg>
+          </button>
+
+          <div class="absolute inset-x-0 bottom-3 z-20 flex items-center justify-center">
+            {slides.map((_slide, index) => (
+              <button
+                type="button"
+                class="group inline-flex h-11 w-7 items-center justify-center focus-visible:outline-on-dark"
+                aria-current={index === 0 ? 'true' : 'false'}
+                data-slide-dot
+                data-index={index}
+              >
+                <span
+                  class="block h-2.5 w-2.5 rounded-pill border border-on-dark transition-colors group-aria-[current=true]:bg-on-dark"
+                  aria-hidden="true"
+                />
+                <span class="sr-only">
+                  {t(locale, 'home.goTo', { n: index + 1 })}
+                </span>
+              </button>
+            ))}
+
+            <button
+              type="button"
+              class="ml-2 inline-flex h-11 w-11 items-center justify-center text-on-dark transition-opacity hover:opacity-70 focus-visible:outline-on-dark"
+              data-slide-toggle
+              data-label-pause={t(locale, 'home.pause')}
+              data-label-play={t(locale, 'home.play')}
+              aria-label={t(locale, 'home.pause')}
+            >
+              <svg
+                class="h-4 w-4"
+                viewBox="0 0 16 16"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <g data-icon-pause>
+                  <rect x="3" y="2" width="3.5" height="12" rx="0.5" />
+                  <rect x="9.5" y="2" width="3.5" height="12" rx="0.5" />
+                </g>
+                <path class="hidden" data-icon-play d="M4 2l10 6-10 6z" />
+              </svg>
+            </button>
+          </div>
+        </>
+      )}
+
+      <p class="sr-only" aria-live="polite" data-slide-status />
+    </section>
+  )
+}
+
+<script>
+  const REDUCED = '(prefers-reduced-motion: reduce)';
+
+  document
+    .querySelectorAll<HTMLElement>('[data-slideshow]')
+    .forEach((root) => {
+      const slides = Array.from(
+        root.querySelectorAll<HTMLElement>('[data-slide]'),
+      );
+      if (slides.length === 0) return;
+
+      const dots = Array.from(
+        root.querySelectorAll<HTMLButtonElement>('[data-slide-dot]'),
+      );
+      const status = root.querySelector<HTMLElement>('[data-slide-status]');
+      const prev = root.querySelector<HTMLButtonElement>('[data-slide-prev]');
+      const next = root.querySelector<HTMLButtonElement>('[data-slide-next]');
+
+      const interval = Number(root.getAttribute('data-interval')) || 0;
+      const swipeThreshold = Number(root.getAttribute('data-swipe')) || 0;
+      const autoplayWanted = root.getAttribute('data-autoplay') === 'true';
+
+      const motion = window.matchMedia(REDUCED);
+      let current = 0;
+      /** Transient: pointer is over the hero, or focus is inside it. */
+      let paused = false;
+      /** Sticky: the visitor pressed the pause control. WCAG 2.2.2 requires
+          a mechanism to stop motion, and it must survive hover and focus. */
+      let userPaused = readUserPaused();
+      let timer: number | undefined;
+
+      function canAutoplay(): boolean {
+        return (
+          autoplayWanted &&
+          slides.length > 1 &&
+          interval > 0 &&
+          !motion.matches &&
+          !document.hidden &&
+          !userPaused &&
+          !paused
+        );
+      }
+
+      const STORAGE_KEY = 'slideshow:paused';
+
+      /** Session storage can throw in a private window; never let that break
+          the page, and never depend on the value being there. */
+      function readUserPaused(): boolean {
+        try {
+          return window.sessionStorage.getItem(STORAGE_KEY) === '1';
+        } catch {
+          return false;
+        }
+      }
+
+      function writeUserPaused(value: boolean): void {
+        try {
+          window.sessionStorage.setItem(STORAGE_KEY, value ? '1' : '0');
+        } catch {
+          /* ignore */
+        }
+      }
+
+      function stop(): void {
+        if (timer !== undefined) {
+          window.clearInterval(timer);
+          timer = undefined;
+        }
+      }
+
+      function start(): void {
+        stop();
+        if (!canAutoplay()) return;
+        timer = window.setInterval(() => go(current + 1), interval);
+      }
+
+      function restartEntrance(slide: HTMLElement): void {
+        const text = slide.querySelector<HTMLElement>('[data-slide-text]');
+        if (!text) return;
+        text.classList.remove('animate-fade-in-up');
+        // Force a reflow so the animation plays again on the next frame.
+        void text.offsetWidth;
+        text.classList.add('animate-fade-in-up');
+      }
+
+      function go(index: number): void {
+        const target = (index + slides.length) % slides.length;
+        if (target === current) return;
+
+        slides.forEach((slide, i) => {
+          const active = i === target;
+          slide.classList.toggle('opacity-100', active);
+          slide.classList.toggle('opacity-0', !active);
+          slide.classList.toggle('pointer-events-none', !active);
+          slide.classList.toggle('animate-blurred-fade-in', active);
+          // Mirrors SLIDESHOW.transitionMs in src/config/site.ts.
+          slide.classList.toggle('animate-duration-1000', active);
+          if (active) {
+            slide.removeAttribute('aria-hidden');
+          } else {
+            slide.setAttribute('aria-hidden', 'true');
+          }
+          const link = slide.querySelector<HTMLAnchorElement>(
+            '[data-slide-link]',
+          );
+          if (link) link.tabIndex = active ? 0 : -1;
+        });
+
+        dots.forEach((dot, i) => {
+          dot.setAttribute('aria-current', i === target ? 'true' : 'false');
+        });
+
+        current = target;
+        const active = slides[current];
+        if (active) {
+          restartEntrance(active);
+          if (status) status.textContent = active.getAttribute('data-title') ?? '';
+        }
+      }
+
+      prev?.addEventListener('click', () => {
+        go(current - 1);
+        start();
+      });
+
+      next?.addEventListener('click', () => {
+        go(current + 1);
+        start();
+      });
+
+      dots.forEach((dot) => {
+        dot.addEventListener('click', () => {
+          go(Number(dot.getAttribute('data-index')) || 0);
+          start();
+        });
+      });
+
+      root.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowLeft') {
+          event.preventDefault();
+          go(current - 1);
+          start();
+        } else if (event.key === 'ArrowRight') {
+          event.preventDefault();
+          go(current + 1);
+          start();
+        }
+      });
+
+      const pause = () => {
+        paused = true;
+        stop();
+      };
+      const resume = () => {
+        paused = false;
+        start();
+      };
+
+      const toggle = root.querySelector<HTMLButtonElement>('[data-slide-toggle]');
+      const iconPause = toggle?.querySelector<SVGGElement>('[data-icon-pause]');
+      const iconPlay = toggle?.querySelector<SVGPathElement>('[data-icon-play]');
+
+      function syncToggle(): void {
+        if (!toggle) return;
+        const key = userPaused ? 'data-label-play' : 'data-label-pause';
+        toggle.setAttribute('aria-label', toggle.getAttribute(key) ?? '');
+        iconPause?.classList.toggle('hidden', userPaused);
+        iconPlay?.classList.toggle('hidden', !userPaused);
+      }
+
+      toggle?.addEventListener('click', () => {
+        userPaused = !userPaused;
+        writeUserPaused(userPaused);
+        syncToggle();
+        if (userPaused) stop();
+        else start();
+      });
+
+      syncToggle();
+
+      root.addEventListener('pointerenter', pause);
+      root.addEventListener('pointerleave', resume);
+      root.addEventListener('focusin', pause);
+      root.addEventListener('focusout', (event) => {
+        const to = event.relatedTarget as Node | null;
+        if (to && root.contains(to)) return;
+        resume();
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) stop();
+        else start();
+      });
+
+      motion.addEventListener('change', () => {
+        if (motion.matches) stop();
+        else start();
+      });
+
+      let touchX: number | null = null;
+      root.addEventListener(
+        'touchstart',
+        (event) => {
+          touchX = event.changedTouches[0]?.clientX ?? null;
+        },
+        { passive: true },
+      );
+      root.addEventListener(
+        'touchend',
+        (event) => {
+          if (touchX === null) return;
+          const endX = event.changedTouches[0]?.clientX ?? touchX;
+          const delta = endX - touchX;
+          touchX = null;
+          if (Math.abs(delta) < swipeThreshold) return;
+          go(current + (delta < 0 ? 1 : -1));
+          start();
+        },
+        { passive: true },
+      );
+
+      start();
+    });
+</script>

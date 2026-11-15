@@ -1,0 +1,177 @@
+@import "tailwindcss";
+@import "tailwind-animations";
+
+/* ---------------------------------------------------------------------------
+   Design tokens. Every colour, size and font in the project comes from here;
+   components must not use literal hex values or arbitrary pixel sizes.
+   Derived from references/Website Structure/*.png
+--------------------------------------------------------------------------- */
+@theme {
+  /* Palette — the artwork supplies all the colour, the chrome stays neutral. */
+  --color-paper: #ffffff;
+  --color-ink: #1a1a1a;
+  --color-ink-strong: #000000;
+  --color-ink-muted: #6b6b6b;
+  /* 4.54:1 on paper. Was #9a9a9a (2.81:1) — it carries placeholder text,
+     and with sr-only labels the placeholder is the only visible field name. */
+  --color-ink-faint: #767676;
+  --color-hairline: #e6e6e6;
+  --color-overlay: rgb(0 0 0 / 0.62);
+  --color-overlay-soft: rgb(0 0 0 / 0.28);
+  --color-on-dark: #ffffff;
+  --color-on-dark-muted: rgb(255 255 255 / 0.82);
+  --color-focus: #1a1a1a;
+
+  /* Type */
+  --font-sans: "Jost Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Jost Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --text-wordmark: clamp(1.5rem, 1.1rem + 1.6vw, 2.35rem);
+  --text-wordmark--line-height: 1.1;
+  --text-wordmark--letter-spacing: 0.12em;
+
+  --text-hero: clamp(1.75rem, 0.75rem + 4.4vw, 4rem);
+  --text-hero--line-height: 1.12;
+  --text-hero--font-weight: 300;
+
+  --text-hero-sub: clamp(1.25rem, 0.8rem + 1.9vw, 2.25rem);
+  --text-hero-sub--line-height: 1.2;
+  --text-hero-sub--font-weight: 300;
+
+  --text-page-title: clamp(1.25rem, 1rem + 1vw, 1.75rem);
+  --text-page-title--line-height: 1.25;
+  --text-page-title--font-weight: 300;
+
+  --text-eyebrow: 0.9375rem;
+  --text-eyebrow--line-height: 1.4;
+  --text-eyebrow--letter-spacing: 0.06em;
+
+  --text-nav: 0.8125rem;
+  --text-nav--line-height: 1.4;
+  --text-nav--letter-spacing: 0.07em;
+
+  --text-caption: 0.9375rem;
+  --text-caption--line-height: 1.5;
+
+  --text-meta: 0.8125rem;
+  --text-meta--line-height: 1.5;
+
+  --text-fine: 0.75rem;
+  --text-fine--line-height: 1.5;
+
+  /* Layout */
+  --spacing-gutter: 1.5rem;
+  --container-content: 87.5rem; /* 1400px — matches the reference content width */
+  --container-prose: 45rem;
+
+  /* Chrome */
+  --radius-pill: 9999px;
+  --ease-gentle: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+/* Tokens that are not Tailwind utilities but are read by components/JS. */
+:root {
+  --header-h: 4.5rem;
+  --footer-h: 3.5rem;
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --header-h: 5.5rem;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Base
+--------------------------------------------------------------------------- */
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-delay: 0s !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-weight: 300;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 3px;
+  }
+
+  [data-counter],
+  [data-lightbox-counter] {
+    font-variant-numeric: tabular-nums;
+  }
+
+  img,
+  picture,
+  video {
+    display: block;
+    max-width: 100%;
+  }
+
+  /* Native <dialog> backdrop for the lightbox */
+  dialog::backdrop {
+    background-color: rgb(0 0 0 / 0.9);
+  }
+
+  dialog[open] {
+    display: flex;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Small composed utilities, so page markup stays readable
+--------------------------------------------------------------------------- */
+@utility container-content {
+  width: 100%;
+  max-width: var(--container-content);
+  margin-inline: auto;
+  padding-inline: var(--spacing-gutter);
+}
+
+@utility link-underline {
+  position: relative;
+  padding-bottom: 0.35rem;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: 1px;
+    background-color: currentColor;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.3s var(--ease-gentle);
+  }
+
+  &:hover::after,
+  &:focus-visible::after {
+    transform: scaleX(1);
+  }
+
+  &[aria-current="page"]::after {
+    transform: scaleX(1);
+  }
+}

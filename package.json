@@ -1,0 +1,41 @@
+{
+  "name": "artist-portfolio",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.20.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "images": "node scripts/fetch-placeholders.mjs",
+    "pages:dev": "wrangler pages dev dist"
+  },
+  "dependencies": {
+    "@astrojs/sitemap": "^3.7.5",
+    "@fontsource-variable/jost": "^5.2.5",
+    "@tailwindcss/vite": "^4.1.18",
+    "astro": "^7.4.12",
+    "sharp": "^0.35.5",
+    "tailwind-animations": "^1.0.2",
+    "tailwindcss": "^4.1.18",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@cloudflare/workers-types": "^5.20261113.1",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.48.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "sharp",
+      "workerd"
+    ]
+  }
+}

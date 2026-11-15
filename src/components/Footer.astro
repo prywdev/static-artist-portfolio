@@ -1,0 +1,23 @@
+---
+import type { Locale } from '~/i18n/routes';
+import { copyrightRange, getSite } from '~/lib/content';
+
+interface Props {
+  locale: Locale;
+}
+
+const site = await getSite();
+const years = copyrightRange(site.copyrightFrom);
+---
+
+<footer class="border-t border-hairline">
+  <div
+    class="container-content flex min-h-(--footer-h) flex-col items-center justify-between gap-2 py-4 text-fine text-ink-muted sm:flex-row sm:gap-4"
+  >
+    <p class="order-2 text-center sm:order-1 sm:text-left" set:html={site.studioCredit} >
+    </p>
+    <p class="order-1 text-center sm:order-2 sm:text-right text-black">
+      {site.artistName} &copy; Copyright, {years}
+    </p>
+  </div>
+</footer>

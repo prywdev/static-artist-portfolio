@@ -1,0 +1,268 @@
+---
+import { CONTACT_FORM } from '~/config/site';
+import type { Locale } from '~/i18n/routes';
+import { t } from '~/i18n/ui';
+
+/**
+ * The contact form. It posts JSON straight to Web3Forms, because the free plan
+ * rejects server-side submissions ("Use our API in client side"). The access key
+ * it carries is a public per-form identifier, not a secret — it can only write
+ * to that form's inbox — so it is the single `PUBLIC_` environment variable.
+ *
+ * Spam protection is the `botcheck` honeypot, which Web3Forms enforces upstream,
+ * plus native HTML5 validation. No CAPTCHA.
+ */
+interface Props {
+  locale: Locale;
+  class?: string;
+}
+
+const { locale, class: className } = Astro.props;
+
+/**
+ * Absent at build time (a fresh clone with no .env), the form renders disabled
+ * instead of posting to an endpoint that would reject it.
+ */
+const accessKey = import.meta.env.PUBLIC_WEB3FORMS_KEY ?? '';
+
+const fieldClass =
+  'w-full border border-hairline bg-paper px-4 py-3 text-caption font-light text-ink placeholder:text-ink-faint focus-visible:outline-offset-0';
+
+/** The reference shows placeholder-only fields; labels stay for assistive tech. */
+const req = (label: string) => `${label} *`;
+---
+
+<form
+  class:list={['flex w-full flex-col gap-4', className]}
+  data-contact-form
+  data-endpoint={CONTACT_FORM.endpoint}
+  data-access-key={accessKey}
+  data-subject={t(locale, 'contact.subject', { name: '' })}
+>
+  <p class="text-caption font-light text-ink-muted">
+    {t(locale, 'contact.required')}
+  </p>
+
+  <div class="grid gap-4 sm:grid-cols-2">
+    <div>
+      <label class="sr-only" for="contact-first-name">
+        {t(locale, 'contact.firstName')}
+      </label>
+      <input
+        class={fieldClass}
+        id="contact-first-name"
+        name="firstName"
+        type="text"
+        required
+        maxlength={CONTACT_FORM.maxNameLength}
+        autocomplete="given-name"
+        placeholder={req(t(locale, 'contact.firstName'))}
+      />
+    </div>
+
+    <div>
+      <label class="sr-only" for="contact-last-name">
+        {t(locale, 'contact.lastName')}
+      </label>
+      <input
+        class={fieldClass}
+        id="contact-last-name"
+        name="lastName"
+        type="text"
+        required
+        maxlength={CONTACT_FORM.maxNameLength}
+        autocomplete="family-name"
+        placeholder={req(t(locale, 'contact.lastName'))}
+      />
+    </div>
+  </div>
+
+  <div>
+    <label class="sr-only" for="contact-email">
+      {t(locale, 'contact.email')}
+    </label>
+    <input
+      class={fieldClass}
+      id="contact-email"
+      name="email"
+      type="email"
+      required
+      maxlength={CONTACT_FORM.maxEmailLength}
+      spellcheck="false"
+      autocomplete="email"
+      placeholder={req(t(locale, 'contact.email'))}
+    />
+  </div>
+
+  <div>
+    <label class="sr-only" for="contact-phone">
+      {t(locale, 'contact.phone')}
+    </label>
+    <input
+      class={fieldClass}
+      id="contact-phone"
+      name="phone"
+      type="tel"
+      maxlength={CONTACT_FORM.maxPhoneLength}
+      autocomplete="tel"
+      spellcheck="false"
+      placeholder={t(locale, 'contact.phone')}
+    />
+  </div>
+
+  <div>
+    <p
+      id="contact-message-counter"
+      class="mb-1 text-right text-meta font-light text-ink-muted"
+      aria-live="polite"
+      data-counter
+      data-template={t(locale, 'contact.counter')}
+      data-total={CONTACT_FORM.maxMessageLength}
+    >
+      {
+        t(locale, 'contact.counter', {
+          current: 0,
+          total: CONTACT_FORM.maxMessageLength,
+        })
+      }
+    </p>
+
+    <label class="sr-only" for="contact-message">
+      {t(locale, 'contact.message')}
+    </label>
+    <textarea
+      class:list={[fieldClass, 'min-h-40 resize-y']}
+      id="contact-message"
+      name="message"
+      required
+      rows="6"
+      maxlength={CONTACT_FORM.maxMessageLength}
+      aria-describedby="contact-message-counter"
+      placeholder={req(t(locale, 'contact.message'))}></textarea>
+  </div>
+
+  <!-- Honeypot: hidden from people, irresistible to bots. -->
+  <div class="hidden" aria-hidden="true">
+    <label class="sr-only" for="contact-botcheck">
+      {t(locale, 'contact.message')}
+    </label>
+    <input
+      class="hidden"
+      id="contact-botcheck"
+      name={CONTACT_FORM.honeypotField}
+      type="text"
+      tabindex="-1"
+      autocomplete="off"
+      aria-hidden="true"
+    />
+  </div>
+
+  <div class="flex flex-wrap items-center gap-4">
+    <button
+      class="inline-flex items-center justify-center bg-ink-strong px-8 py-3 text-caption font-light text-on-dark transition-opacity ease-gentle hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-50"
+      type="submit"
+      data-submit
+      disabled={accessKey.length === 0}
+    >
+      {t(locale, 'contact.send')}
+    </button>
+
+    <p
+      class="text-caption font-light text-ink-muted"
+      aria-live="polite"
+      data-status
+      data-sending={t(locale, 'contact.sending')}
+      data-success={t(locale, 'contact.success')}
+      data-error={t(locale, 'contact.error')}
+    >
+    </p>
+  </div>
+</form>
+
+<script>
+  const forms = document.querySelectorAll<HTMLFormElement>(
+    '[data-contact-form]',
+  );
+
+  forms.forEach((form) => {
+    const endpoint = form.getAttribute('data-endpoint');
+    const accessKey = form.getAttribute('data-access-key') ?? '';
+    const subjectTemplate = form.getAttribute('data-subject') ?? '';
+    const status = form.querySelector<HTMLElement>('[data-status]');
+    const submit = form.querySelector<HTMLButtonElement>('[data-submit]');
+    const counter = form.querySelector<HTMLElement>('[data-counter]');
+    const message = form.querySelector<HTMLTextAreaElement>('[name="message"]');
+
+    if (!endpoint || accessKey.length === 0) return;
+
+    // Live character counter, driven entirely by the rendered attributes.
+    if (counter && message) {
+      const template = counter.getAttribute('data-template') ?? '';
+      const total = counter.getAttribute('data-total') ?? '';
+      const sync = () => {
+        counter.textContent = template
+          .replace('{current}', String(message.value.length))
+          .replace('{total}', total);
+      };
+      message.addEventListener('input', sync);
+      sync();
+    }
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (!form.reportValidity()) return;
+
+      const data = new FormData(form);
+      const payload: Record<string, string> = {};
+      data.forEach((value, key) => {
+        if (typeof value === 'string') payload[key] = value;
+      });
+
+      // Web3Forms addresses the sender by `name`; the form collects it in two
+      // parts, so compose the fields it expects without losing either.
+      const fullName = [payload.firstName, payload.lastName]
+        .filter((part) => typeof part === 'string' && part.length > 0)
+        .join(' ');
+      payload.access_key = accessKey;
+      payload.name = fullName;
+      payload.from_name = fullName;
+      payload.subject = subjectTemplate.replace('{name}', fullName);
+
+      if (status) {
+        status.textContent = status.getAttribute('data-sending') ?? '';
+      }
+      if (submit) submit.disabled = true;
+
+      void fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+        .then(async (response) => {
+          const body: unknown = await response.json().catch(() => null);
+          // Web3Forms answers `{ success: true }`; `ok` keeps the check working
+          // if the endpoint is ever swapped for a server-side proxy again.
+          const result = (body ?? {}) as { ok?: unknown; success?: unknown };
+          const ok =
+            response.ok && (result.success === true || result.ok === true);
+
+          if (status) {
+            status.textContent =
+              status.getAttribute(ok ? 'data-success' : 'data-error') ?? '';
+          }
+          if (ok) {
+            form.reset();
+            message?.dispatchEvent(new Event('input'));
+          }
+        })
+        .catch(() => {
+          if (status) {
+            status.textContent = status.getAttribute('data-error') ?? '';
+          }
+        })
+        .finally(() => {
+          if (submit) submit.disabled = false;
+        });
+    });
+  });
+</script>

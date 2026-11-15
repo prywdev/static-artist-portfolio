@@ -1,0 +1,140 @@
+---
+import {
+  DEFAULT_LOCALE,
+  LOCALES,
+  LOCALE_TAGS,
+  OG_LOCALES,
+  absoluteUrl,
+  alternatePath,
+  type Locale,
+  type RouteKey,
+} from '~/i18n/routes';
+import { t } from '~/i18n/ui';
+import { getSite } from '~/lib/content';
+
+interface Props {
+  locale: Locale;
+  /** Route this page belongs to — drives the hreflang alternates. */
+  routeKey: RouteKey;
+  /** Slug for dynamic routes, so alternates point at the translated entry. */
+  slug?: string;
+  title: string;
+  description: string;
+  /** Root-relative image path; falls back to the site default OG image. */
+  image?: string;
+  ogType?: 'website' | 'article';
+  noindex?: boolean;
+  /** Pre-built JSON-LD objects for this page. */
+  jsonLd?: Record<string, unknown>[];
+  /** Set on the home page so the title uses the tagline pattern. */
+  isHome?: boolean;
+}
+
+const {
+  locale,
+  routeKey,
+  slug,
+  title,
+  description,
+  image,
+  ogType = 'website',
+  noindex = false,
+  jsonLd = [],
+  isHome = false,
+} = Astro.props;
+
+const site = await getSite();
+const origin = Astro.site ?? new URL(Astro.url.origin);
+
+const fullTitle = isHome
+  ? t(locale, 'seo.homeTitlePattern', {
+      site: site.artistName,
+      tagline: site.tagline[locale] ?? site.tagline[DEFAULT_LOCALE] ?? '',
+    })
+  : t(locale, 'seo.titlePattern', { title, site: site.artistName });
+
+const canonicalPath = alternatePath(routeKey, locale, slug);
+const canonical = absoluteUrl(canonicalPath, origin);
+const ogImage = absoluteUrl(image ?? site.defaultOgImage, origin);
+
+const alternates = LOCALES.map((target) => ({
+  hreflang: LOCALE_TAGS[target],
+  href: absoluteUrl(alternatePath(routeKey, target, slug), origin),
+}));
+
+const xDefault = absoluteUrl(
+  alternatePath(routeKey, DEFAULT_LOCALE, slug),
+  origin,
+);
+
+const baseJsonLd: Record<string, unknown>[] = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: site.artistName,
+    url: absoluteUrl('/', origin),
+    inLanguage: LOCALE_TAGS[locale],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Person',
+    name: site.artistName,
+    jobTitle: 'Visual artist',
+    url: absoluteUrl('/', origin),
+    ...(site.social.length > 0
+      ? { sameAs: site.social.map((s) => s.url) }
+      : {}),
+  },
+];
+
+const graph = [...baseJsonLd, ...jsonLd];
+
+/**
+ * This is the one place in the codebase that writes raw HTML. Escaping `<`
+ * means a content string containing `</script>` cannot close the block early.
+ */
+function jsonLdSafe(node: Record<string, unknown>): string {
+  return JSON.stringify(node).replace(/</g, '\\u003c');
+}
+---
+
+<title>{fullTitle}</title>
+<meta name="description" content={description} />
+<link rel="canonical" href={canonical} />
+
+{noindex && <meta name="robots" content="noindex, nofollow" />}
+
+{
+  alternates.map((alt) => (
+    <link rel="alternate" hreflang={alt.hreflang} href={alt.href} />
+  ))
+}
+<link rel="alternate" hreflang="x-default" href={xDefault} />
+
+<meta property="og:type" content={ogType} />
+<meta property="og:site_name" content={site.artistName} />
+<meta property="og:title" content={fullTitle} />
+<meta property="og:description" content={description} />
+<meta property="og:url" content={canonical} />
+<meta property="og:image" content={ogImage} />
+<meta property="og:locale" content={OG_LOCALES[locale]} />
+{
+  LOCALES.filter((l) => l !== locale).map((l) => (
+    <meta property="og:locale:alternate" content={OG_LOCALES[l]} />
+  ))
+}
+
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content={fullTitle} />
+<meta name="twitter:description" content={description} />
+<meta name="twitter:image" content={ogImage} />
+
+{
+  graph.map((node) => (
+    <script
+      type="application/ld+json"
+      is:inline
+      set:html={jsonLdSafe(node)}
+    />
+  ))
+}
