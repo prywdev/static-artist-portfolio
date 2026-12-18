@@ -131,3 +131,7 @@ and break the policy.
   analytics and no CDN, which is what keeps the CSP otherwise closed.
 - Client scripts use `addEventListener` / `textContent` only — no inline handlers,
   no `innerHTML`, no `eval`.
+
+## Author
+
+Wilson Yépez (**PRYW**) — [@prywdev](https://github.com/prywdev) · https://pryw.dev
